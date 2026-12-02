@@ -1,0 +1,1066 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Лекция 09 · Архитектура и состояние</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800;900&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+--paper:#061220;--paper2:#08192b;--line:#1d4573;--line2:#2c619c;
+--trace:#00d4ff;--blue:#3b82f6;--amber:#ffb020;--magenta:#ff2d95;--lime:#8bff2a;--red:#ff4d5e;
+--text:#e9f5ff;--muted:#93b6da;--dim:#5d84ad;
+--grad:linear-gradient(115deg,var(--trace),var(--blue) 34%,var(--magenta) 68%,var(--amber));
+--grad-ok:linear-gradient(115deg,var(--lime),#12e0b4);
+--r-lg:22px;--r-md:14px;--r-sm:9px;--nav-h:74px;
+--mono:"JetBrains Mono",Consolas,monospace;--sans:Inter,"Segoe UI",system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth;scroll-padding-top:calc(var(--nav-h) + 20px)}
+body{font-family:var(--sans);background:var(--paper);color:var(--text);line-height:1.62;overflow-x:hidden}
+a{color:inherit}button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--amber);outline-offset:3px;border-radius:6px}
+.bg{position:fixed;inset:0;z-index:-2;pointer-events:none;
+background:radial-gradient(58% 46% at 10% 4%,rgba(0,212,255,.15),transparent 62%),
+radial-gradient(48% 42% at 92% 14%,rgba(255,45,149,.11),transparent 62%),
+radial-gradient(52% 48% at 52% 96%,rgba(139,255,42,.08),transparent 64%),
+linear-gradient(180deg,var(--paper),var(--paper2) 58%,var(--paper));}
+.nav{position:fixed;top:0;left:0;right:0;height:var(--nav-h);z-index:120;display:flex;align-items:center;gap:20px;
+padding:0 clamp(15px,3.6vw,42px);background:rgba(6,18,32,.76);backdrop-filter:blur(18px);border-bottom:1px solid rgba(44,97,156,.5)}
+.brand{display:flex;align-items:center;gap:12px;text-decoration:none}
+.brand-mark{width:40px;height:40px;border-radius:11px;background:var(--grad);display:grid;place-items:center;font-weight:900;color:#04121f;font-size:.92rem}
+.brand-text{display:flex;flex-direction:column;line-height:1.12}
+.brand-text b{font-size:.92rem;letter-spacing:.05em}
+.brand-text span{font-size:.71rem;color:var(--muted)}
+.nav-links{display:flex;gap:3px;margin-left:auto;align-items:center}
+.nav-links a{text-decoration:none;font-size:.84rem;color:var(--muted);padding:9px 12px;border-radius:99px;transition:.2s;white-space:nowrap}
+.nav-links a:hover{color:var(--text);background:rgba(59,130,246,.15)}
+.nav-links a.active{color:#04121f;background:var(--grad);font-weight:750}
+.progress{position:absolute;left:0;bottom:-1px;height:2px;width:0;background:var(--grad)}
+.burger{display:none;margin-left:auto;width:44px;height:44px;border-radius:11px;background:rgba(18,48,85,.9);border:1px solid var(--line2)}
+.burger span,.burger span::before,.burger span::after{display:block;width:19px;height:2px;background:var(--text);margin:0 auto;position:relative;transition:.25s}
+.burger span::before,.burger span::after{content:"";position:absolute;left:0}
+.burger span::before{top:-6px}.burger span::after{top:6px}
+.burger[aria-expanded="true"] span{background:transparent}
+.burger[aria-expanded="true"] span::before{transform:translateY(6px) rotate(45deg)}
+.burger[aria-expanded="true"] span::after{transform:translateY(-6px) rotate(-45deg)}
+main{padding-top:var(--nav-h)}
+.wrap{width:min(1240px,calc(100% - 34px));margin:0 auto}
+section{padding:clamp(62px,8.5vw,110px) 0;position:relative}
+.eyebrow{display:inline-flex;align-items:center;gap:9px;font-family:var(--mono);font-size:.72rem;letter-spacing:.17em;text-transform:uppercase;color:var(--trace);margin-bottom:15px}
+.eyebrow::before{content:"";width:26px;height:2px;background:var(--grad);border-radius:2px}
+h1,h2,h3,h4{line-height:1.14;letter-spacing:-.024em}
+h1{font-size:clamp(2.4rem,6vw,4.8rem);font-weight:900}
+h2{font-size:clamp(1.85rem,3.8vw,2.85rem);font-weight:850;margin-bottom:13px}
+h3{font-size:1.16rem;font-weight:750}
+.lead{font-size:clamp(1rem,1.55vw,1.17rem);color:var(--muted);max-width:790px}
+.grad-text{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.head{margin-bottom:36px}.head .lead{margin-top:8px}
+.card{background:linear-gradient(158deg,rgba(18,48,85,.76),rgba(10,26,46,.86));border:1px solid var(--line);border-radius:var(--r-lg);padding:23px;box-shadow:0 12px 42px rgba(0,0,0,.24)}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:99px;font-size:.71rem;font-weight:750;border:1px solid}
+.badge.cyan{color:var(--trace);border-color:rgba(0,212,255,.42);background:rgba(0,212,255,.09)}
+.badge.mag{color:var(--magenta);border-color:rgba(255,45,149,.42);background:rgba(255,45,149,.09)}
+.badge.lime{color:var(--lime);border-color:rgba(139,255,42,.42);background:rgba(139,255,42,.09)}
+.badge.amber{color:var(--amber);border-color:rgba(255,176,32,.42);background:rgba(255,176,32,.09)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;padding:13px 22px;border-radius:13px;border:1px solid transparent;font-weight:750;text-decoration:none;transition:.17s}
+.btn:hover{transform:translateY(-2px)}
+.btn-p{background:var(--grad);color:#04121f}
+.btn-g{background:rgba(18,48,85,.72);border-color:var(--line2);color:var(--text)}
+.btn-g:hover{border-color:var(--trace)}
+.hero{min-height:calc(100vh - var(--nav-h));display:flex;align-items:center;padding-top:30px}
+.hero-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:44px;align-items:center}
+.hero h1{margin-bottom:20px}
+.hero .lead{font-size:clamp(1.03rem,1.75vw,1.25rem);margin-bottom:28px}
+.hero-actions{display:flex;gap:13px;flex-wrap:wrap;margin-bottom:34px}
+.stats{display:flex;gap:11px;flex-wrap:wrap}
+.stat{background:rgba(13,35,64,.72);border:1px solid var(--line);border-radius:var(--r-md);padding:13px 17px;min-width:128px}
+.stat b{display:block;font-size:1.45rem;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.stat span{font-size:.78rem;color:var(--muted)}
+
+/* СХЕМА */
+.flow-diagram{background:rgba(8,25,43,.6);border:1px solid var(--line2);border-radius:var(--r-lg);padding:30px;position:relative;overflow:hidden}
+.flow-svg{width:100%;height:auto;display:block;position:relative;z-index:2}
+.dnode{fill:rgba(6,18,32,.9);stroke:var(--line2);stroke-width:2;rx:12}
+.dnode.hot{stroke:var(--amber)}
+.dlabel{fill:var(--text);font-family:var(--mono);font-size:11px;font-weight:700}
+.dsub{fill:var(--dim);font-family:var(--mono);font-size:9px}
+.dpath{fill:none;stroke-width:2.5;stroke-dasharray:8 6;animation:dash 1s linear infinite}
+.dpath.cyan{stroke:var(--trace)}
+.dpath.mag{stroke:var(--magenta)}
+.dpath.lime{stroke:var(--lime)}
+@keyframes dash{to{stroke-dashoffset:-28}}
+
+/* ПЕСОЧНИЦА */
+.state-playground{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:20px}
+.play-card{background:rgba(13,35,64,.6);border:1px solid var(--line);border-radius:var(--r-md);padding:20px;display:flex;flex-direction:column}
+.play-val{font-size:5rem;font-weight:900;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;line-height:1;text-align:center;margin:20px 0;transition:transform .2s}
+.play-val.pulse{animation:pulse .3s ease}
+@keyframes pulse{0%{transform:scale(1)}50%{transform:scale(1.15)}100%{transform:scale(1)}}
+.play-controls{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:20px}
+.play-controls button{padding:8px 16px;border-radius:8px;border:1px solid var(--line2);background:rgba(6,18,32,.5);color:var(--text);font-weight:700;font-size:.85rem;transition:.15s}
+.play-controls button:hover{background:rgba(0,212,255,.1);border-color:var(--trace)}
+.play-sliders{display:flex;gap:15px;flex-wrap:wrap;margin-top:auto;padding-top:15px;border-top:1px dashed var(--line)}
+.play-sliders .ctl{flex:1;min-width:120px}
+.play-sliders label{display:flex;justify-content:space-between;font-size:.75rem;color:var(--muted);margin-bottom:8px}
+.play-sliders input[type=range]{width:100%;accent-color:var(--magenta);height:6px;border-radius:99px;background:rgba(6,18,32,.8)}
+.inspector-card{background:#04101c;border:1px solid var(--line);border-radius:var(--r-md);padding:16px;display:flex;flex-direction:column;gap:12px}
+.inspector-head{display:flex;justify-content:space-between;align-items:center;font-family:var(--mono);font-size:.75rem;color:var(--dim);border-bottom:1px solid var(--line);padding-bottom:10px}
+.inspector-head b{color:var(--lime)}
+.json-view{font-family:var(--mono);font-size:.8rem;line-height:1.5;color:#cfe6ff;white-space:pre-wrap;background:rgba(6,18,32,.5);padding:12px;border-radius:8px;border:1px solid var(--line)}
+.json-key{color:var(--trace)}.json-num{color:var(--amber)}
+.history-log{display:flex;flex-direction:column;gap:6px;max-height:150px;overflow:auto;padding-right:5px}
+.history-item{display:flex;gap:8px;align-items:center;font-family:var(--mono);font-size:.75rem;padding:8px;background:rgba(6,18,32,.4);border:1px solid var(--line);border-radius:6px}
+.history-item .dot{width:6px;height:6px;border-radius:50%;background:var(--trace);flex:0 0 auto}
+.history-item .time{color:var(--dim)}
+
+/* СТАТИСТИКА */
+.activity-layout{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.chart-card{background:linear-gradient(158deg,rgba(18,48,85,.76),rgba(10,26,46,.86));border:1px solid var(--line);border-radius:var(--r-lg);padding:24px}
+.chart-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}
+.chart-title{font-weight:750;font-size:1.1rem}
+.chart-badge{font-family:var(--mono);font-size:.75rem;color:var(--trace);background:rgba(0,212,255,.1);border:1px solid rgba(0,212,255,.3);padding:4px 12px;border-radius:99px}
+.chart-wrap{position:relative;width:100%;overflow-x:auto}
+.chart-svg{display:block;min-width:100%;height:auto}
+.chart-grid{stroke:rgba(29,69,115,.4);stroke-width:1}
+.chart-axis-label{fill:var(--dim);font-family:var(--mono);font-size:10px}
+.chart-line{fill:none;stroke:url(#lineGrad);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.chart-area{fill:url(#areaGrad)}
+.chart-dot{fill:var(--trace);stroke:#04121f;stroke-width:2}
+.progress-circle-card{background:linear-gradient(158deg,rgba(18,48,85,.76),rgba(10,26,46,.86));border:1px solid var(--line);border-radius:var(--r-lg);padding:24px;display:flex;flex-direction:column;justify-content:center}
+.progress-row{display:flex;align-items:center;gap:28px;flex-wrap:wrap}
+.progress-circle-wrap{position:relative;width:140px;height:140px;flex:0 0 auto}
+.progress-circle-svg{transform:rotate(-90deg);width:100%;height:100%}
+.progress-circle-bg{fill:none;stroke:rgba(29,69,115,.5);stroke-width:10}
+.progress-circle-fg{fill:none;stroke:url(#circleGrad);stroke-width:10;stroke-linecap:round;transition:stroke-dashoffset .6s ease}
+.progress-circle-text{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.progress-circle-text b{font-size:1.9rem;font-weight:900;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;line-height:1}
+.progress-circle-text small{font-size:.7rem;color:var(--muted);text-transform:uppercase}
+.progress-bars{flex:1;min-width:220px;display:flex;flex-direction:column;gap:16px}
+.pbar-item{display:flex;flex-direction:column;gap:6px}
+.pbar-head{display:flex;justify-content:space-between;font-size:.85rem}
+.pbar-head b{font-family:var(--mono);color:var(--text)}
+.pbar-track{height:8px;border-radius:99px;background:rgba(6,18,32,.7);border:1px solid var(--line);overflow:hidden}
+.pbar-fill{height:100%;border-radius:99px;transition:width .4s}
+.pbar-fill.lime{background:linear-gradient(90deg,var(--lime),#12e0b4)}
+.pbar-fill.blue{background:linear-gradient(90deg,var(--trace),var(--blue))}
+.pbar-fill.amber{background:linear-gradient(90deg,var(--amber),var(--magenta))}
+
+/* МОДУЛИ */
+.modules-grid{display:grid;grid-template-columns:repeat(4, 1fr);gap:16px;margin-top:20px}
+.module-card{background:rgba(13,35,64,.6);border:1px solid var(--line);border-radius:var(--r-md);cursor:pointer;transition:all .3s cubic-bezier(0.4, 0, 0.2, 1);display:flex;flex-direction:column;position:relative;overflow:hidden}
+.module-card:hover{border-color:var(--line2);transform:translateY(-4px);box-shadow:0 10px 30px rgba(0,0,0,.3)}
+.module-card.active{grid-column:1 / -1;cursor:default;transform:none;box-shadow:0 20px 50px rgba(0,0,0,.5);border-color:var(--trace)}
+.module-front{padding:20px;display:flex;flex-direction:column;align-items:flex-start;height:100%}
+.module-icon{width:40px;height:40px;border-radius:10px;background:rgba(0,212,255,.1);border:1px solid rgba(0,212,255,.3);display:grid;place-items:center;font-size:1.2rem;color:var(--trace);margin-bottom:15px}
+.module-front h3{font-size:1rem;margin-bottom:10px;line-height:1.3}
+.module-front .badge{margin-top:auto}
+.module-bar{height:4px;background:rgba(6,18,32,.7);width:100%}
+.module-bar-fill{height:100%;background:var(--grad);width:0;transition:width .4s}
+.module-back{display:none;padding:20px}
+.module-card.active .module-front{display:none}
+.module-card.active .module-back{display:block}
+.back-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}
+.back-header h3{font-size:1.2rem;color:var(--trace)}
+.close-btn{background:transparent;border:none;color:var(--muted);font-size:1.5rem;cursor:pointer}
+.close-btn:hover{color:var(--red)}
+.video-wrap{border-radius:var(--r-sm);overflow:hidden;background:#000;aspect-ratio:16/9;margin-bottom:16px}
+.video-wrap iframe{width:100%;height:100%;border:0;display:block}
+.lesson-list{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.lesson-item{display:flex;align-items:center;gap:12px;padding:12px;background:rgba(18,48,85,.4);border:1px solid var(--line);border-radius:8px;cursor:pointer;transition:.15s}
+.lesson-item:hover{background:rgba(59,130,246,.1)}
+.lesson-item.done{border-color:rgba(139,255,42,.4);background:rgba(139,255,42,.05)}
+.lesson-item input{accent-color:var(--lime);width:18px;height:18px}
+.lesson-item span{flex:1;font-size:.9rem}
+.lesson-item.done span{color:var(--lime)}
+
+/* ЛАБОРАТОРНАЯ В МОДУЛЕ */
+.lab-block{margin-top:18px;padding:16px;border:1px dashed var(--line2);border-radius:var(--r-md);background:rgba(6,18,32,.45)}
+.lab-block-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:10px;flex-wrap:wrap}
+.lab-block-head h4{font-size:.95rem;color:var(--amber);margin:0}
+.lab-task{font-size:.9rem;color:var(--muted);margin-bottom:12px;line-height:1.5}
+.lab-check{display:flex;align-items:center;gap:10px;font-size:.9rem;font-weight:700;cursor:pointer;user-select:none;margin-bottom:10px}
+.lab-check input{width:18px;height:18px;accent-color:var(--lime);cursor:pointer}
+.lab-report{width:100%;min-height:64px;resize:vertical;padding:10px;border-radius:8px;border:1px solid var(--line2);background:rgba(6,18,32,.8);color:var(--text);font-size:.85rem;font-family:var(--sans)}
+.lab-report:focus{outline:none;border-color:var(--trace)}
+.lab-block.done{border-color:rgba(139,255,42,.5);background:rgba(139,255,42,.05)}
+.lab-block.done .lab-task{color:var(--lime)}
+
+/* ПРАКТИКУМ (сводка лаб) */
+.labs-summary{display:flex;flex-direction:column;gap:10px}
+.lab-row{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r-md);background:rgba(18,48,85,.5);transition:.15s}
+.lab-row:hover{border-color:var(--line2)}
+.lab-row .lr-status{width:10px;height:10px;border-radius:50%;background:var(--dim);flex:0 0 auto}
+.lab-row.done{border-color:rgba(139,255,42,.4);background:rgba(139,255,42,.05)}
+.lab-row.done .lr-status{background:var(--lime);box-shadow:0 0 10px rgba(139,255,42,.6)}
+.lab-row .lr-body{flex:1;min-width:0}
+.lab-row .lr-title{font-size:.92rem;font-weight:700}
+.lab-row .lr-sub{font-size:.78rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lab-row .lr-btn{padding:6px 12px;border-radius:8px;border:1px solid var(--line2);background:rgba(6,18,32,.5);color:var(--text);font-size:.78rem;font-weight:700;white-space:nowrap}
+.lab-row .lr-btn:hover{border-color:var(--trace);color:var(--trace)}
+.labs-empty{color:var(--muted);text-align:center;padding:24px;font-size:.9rem}
+
+/* ЛАБОРАТОРИЯ (ТРЕКЕР) */
+.lab-section{display:grid;grid-template-columns:1fr 350px;gap:20px}
+.lab-app{background:rgba(13,35,64,.6);border:1px solid var(--line);border-radius:var(--r-md);padding:20px}
+.lab-input-row{display:flex;gap:10px;margin-bottom:20px}
+.lab-input-row input{flex:1;padding:12px;background:rgba(6,18,32,.8);border:1px solid var(--line2);border-radius:8px;color:var(--text)}
+.lab-input-row input:focus{outline:none;border-color:var(--trace)}
+.lab-input-row button{padding:0 20px;background:var(--grad);color:#04121f;font-weight:800;border:none;border-radius:8px;cursor:pointer}
+.task-list{display:flex;flex-direction:column;gap:8px;max-height:300px;overflow:auto;padding-right:5px}
+.task-item{display:flex;align-items:center;gap:12px;padding:12px;background:rgba(18,48,85,.5);border:1px solid var(--line);border-radius:8px;transition:.2s}
+.task-item:hover{border-color:var(--line2)}
+.task-item.done .task-title{text-decoration:line-through;color:var(--muted)}
+.task-item input{width:18px;height:18px;accent-color:var(--lime);cursor:pointer}
+.task-title{flex:1;font-size:.95rem}
+.task-del{background:transparent;border:none;color:var(--dim);cursor:pointer;font-size:1.1rem;padding:4px}
+.task-del:hover{color:var(--red)}
+.lab-state-view{background:#04101c;border:1px solid var(--line);border-radius:var(--r-md);padding:16px;display:flex;flex-direction:column}
+.lab-state-view pre{font-family:var(--mono);font-size:.8rem;color:#cfe6ff;overflow:auto;flex:1}
+
+/* ТЕСТ */
+.quiz-shell{max-width:830px;margin:0 auto}
+.quiz-top{display:flex;justify-content:space-between;align-items:center;gap:15px;margin-bottom:17px;flex-wrap:wrap}
+.quiz-count{font-family:var(--mono);font-size:.79rem;color:var(--muted)}
+.quiz-prog{flex:1;min-width:190px;height:8px;border-radius:99px;background:rgba(6,18,32,.7);border:1px solid var(--line);overflow:hidden}
+.quiz-prog i{display:block;height:100%;background:var(--grad);width:0;transition:width .35s}
+.quiz-card{min-height:370px}
+.quiz-q{font-size:1.26rem;font-weight:750;margin-bottom:19px}
+.quiz-opts{display:flex;flex-direction:column;gap:10px}
+.quiz-opt{width:100%;text-align:left;padding:14px 17px;border-radius:var(--r-md);border:1px solid var(--line);background:rgba(13,35,64,.7);transition:.17s;display:flex;gap:12px;align-items:center;color:var(--text);cursor:pointer}
+.quiz-opt:hover:not(:disabled){border-color:var(--trace);background:rgba(0,212,255,.07);transform:translateX(4px)}
+.quiz-opt .key{width:26px;height:26px;border-radius:7px;background:rgba(6,18,32,.7);border:1px solid var(--line2);display:grid;place-items:center;font-family:var(--mono);font-weight:800}
+.quiz-opt.correct{border-color:var(--lime);background:rgba(139,255,42,.12)}
+.quiz-opt.correct .key{background:var(--lime);color:#04121f;border-color:transparent}
+.quiz-opt.wrong{border-color:var(--red);background:rgba(255,77,94,.12)}
+.quiz-opt.wrong .key{background:var(--red);color:#fff;border-color:transparent}
+.quiz-actions{display:flex;justify-content:space-between;gap:12px;margin-top:19px}
+
+/* ИТОГИ */
+.summary-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:30px}
+.sum-card{background:linear-gradient(155deg,rgba(18,48,85,.7),rgba(10,26,46,.84));border:1px solid var(--line);border-radius:var(--r-md);padding:20px;position:relative;overflow:hidden;transition:transform .2s,box-shadow .2s;display:flex;flex-direction:column}
+.sum-card:hover{transform:translateY(-5px);border-color:var(--line2);box-shadow:0 10px 30px rgba(0,0,0,.3)}
+.sum-num{font-family:var(--mono);font-size:.7rem;color:var(--trace);opacity:0.8;margin-bottom:8px;letter-spacing:.1em}
+.sum-val{font-size:1.8rem;font-weight:900;color:var(--text);margin-bottom:5px;line-height:1}
+.sum-title{font-size:.9rem;font-weight:700;margin-bottom:10px;color:var(--text)}
+.sum-desc{font-size:.82rem;color:var(--muted);line-height:1.4;margin-bottom:15px;flex:1}
+.sum-bar{height:6px;border-radius:99px;background:rgba(6,18,32,.7);border:1px solid var(--line);overflow:hidden;margin-top:auto}
+.sum-bar-fill{height:100%;background:var(--grad);width:0;transition:width .5s}
+.btn-reset{background:rgba(18,48,85,.72);border:1px solid var(--line2);color:var(--text);padding:12px 24px;border-radius:10px;font-weight:700;cursor:pointer;transition:.2s;margin-top:20px}
+.btn-reset:hover{border-color:var(--trace);color:var(--trace)}
+
+.to-top{position:fixed;right:21px;bottom:21px;width:49px;height:49px;border-radius:13px;border:1px solid var(--line2);background:rgba(13,35,64,.92);color:var(--text);font-size:1.15rem;z-index:110;opacity:0;visibility:hidden;transition:.24s;cursor:pointer}
+.to-top.show{opacity:1;visibility:visible}
+.to-top:hover{border-color:var(--trace);color:var(--trace);transform:translateY(-3px)}
+footer{border-top:1px solid var(--line);padding:42px 0 58px;background:rgba(6,18,32,.62);text-align:center}
+.foot p{color:var(--muted);font-size:.85rem}
+@media(max-width:1024px){.hero-grid,.state-playground,.lab-section,.activity-layout{grid-template-columns:1fr}.modules-grid{grid-template-columns:repeat(2, 1fr)}.summary-grid{grid-template-columns:1fr}}
+@media(max-width:760px){.hero{min-height:auto;padding-top:38px}.burger{display:grid;place-items:center}.nav-links{position:fixed;top:var(--nav-h);left:0;right:0;flex-direction:column;background:rgba(6,18,32,.98);padding:15px;transform:translateY(-135%);transition:.3s}.nav-links.open{transform:translateY(0)}.modules-grid{grid-template-columns:1fr}.lesson-list{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="bg" aria-hidden="true"></div>
+
+<header class="nav">
+  <a class="brand" href="#hero">
+    <span class="brand-mark">09</span>
+    <span class="brand-text"><b>ARCHITECTURE</b><span>Состояние и поток данных</span></span>
+  </a>
+  <button class="burger" id="burger" aria-expanded="false"><span></span></button>
+  <nav class="nav-links" id="navLinks">
+    <a href="#state">Состояние</a>
+    <a href="#activity">Статистика</a>
+    <a href="#modules">Модули</a>
+    <a href="#lab">Лаборатория</a>
+    <a href="#quiz">Тест</a>
+    <a href="#summary" style="padding:10px 15px;border-radius:99px;font-weight:800;font-size:.82rem;background:var(--grad-ok);color:#04121f;text-decoration:none">Итоги</a>
+  </nav>
+  <div class="progress" id="progress"></div>
+</header>
+
+<main>
+<section class="hero" id="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <span class="eyebrow">Лекция 09 · Архитектура приложения</span>
+      <h1>Одно <span class="grad-text">состояние</span> — весь интерфейс</h1>
+      <p class="lead">Когда компонентов становится много, возникает главный вопрос: <b>где живёт правда о приложении?</b> Интерфейс — это функция от состояния.</p>
+      <div class="hero-actions">
+        <a class="btn btn-p" href="#state">Начать лекцию →</a>
+        <a class="btn btn-g" href="#modules">Открыть модули</a>
+      </div>
+      <div class="stats">
+        <div class="stat"><b>1</b><span>источник правды</span></div>
+        <div class="stat"><b>4</b><span>шага потока</span></div>
+        <div class="stat"><b>20</b><span>вопросов</span></div>
+      </div>
+    </div>
+    
+    <div class="flow-diagram">
+      <svg class="flow-svg" viewBox="0 0 500 380">
+        <defs>
+          <marker id="arrow-cyan" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#00d4ff"/></marker>
+          <marker id="arrow-mag" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#ff2d95"/></marker>
+          <marker id="arrow-lime" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#8bff2a"/></marker>
+        </defs>
+        <path d="M 250 80 Q 400 80 400 160" fill="none" stroke="#00d4ff" stroke-width="3" stroke-dasharray="8 6" marker-end="url(#arrow-cyan)" class="dpath cyan"/>
+        <path d="M 400 220 Q 400 300 280 300" fill="none" stroke="#ff2d95" stroke-width="3" stroke-dasharray="8 6" marker-end="url(#arrow-mag)" class="dpath mag"/>
+        <path d="M 220 300 Q 100 300 100 220" fill="none" stroke="#8bff2a" stroke-width="3" stroke-dasharray="8 6" marker-end="url(#arrow-lime)" class="dpath lime"/>
+        <path d="M 100 160 Q 100 80 250 80" fill="none" stroke="#00d4ff" stroke-width="3" stroke-dasharray="8 6" marker-end="url(#arrow-cyan)" class="dpath cyan"/>
+
+        <rect x="170" y="30" width="160" height="60" rx="10" fill="#0a192f" stroke="#ffb020" stroke-width="2"/>
+        <text x="250" y="55" text-anchor="middle" fill="#fff" font-family="JetBrains Mono" font-weight="700" font-size="14">STATE</text>
+        <text x="250" y="72" text-anchor="middle" fill="#5d84ad" font-family="JetBrains Mono" font-size="10">объект данных</text>
+
+        <rect x="350" y="160" width="140" height="60" rx="10" fill="#0a192f" stroke="#2c619c" stroke-width="2"/>
+        <text x="420" y="185" text-anchor="middle" fill="#fff" font-family="JetBrains Mono" font-weight="700" font-size="14">VIEW</text>
+        <text x="420" y="202" text-anchor="middle" fill="#5d84ad" font-family="JetBrains Mono" font-size="10">DOM</text>
+
+        <rect x="170" y="280" width="160" height="60" rx="10" fill="#0a192f" stroke="#2c619c" stroke-width="2"/>
+        <text x="250" y="305" text-anchor="middle" fill="#fff" font-family="JetBrains Mono" font-weight="700" font-size="14">ACTION</text>
+        <text x="250" y="322" text-anchor="middle" fill="#5d84ad" font-family="JetBrains Mono" font-size="10">клик · API</text>
+
+        <rect x="20" y="160" width="140" height="60" rx="10" fill="#0a192f" stroke="#2c619c" stroke-width="2"/>
+        <text x="90" y="185" text-anchor="middle" fill="#fff" font-family="JetBrains Mono" font-weight="700" font-size="14">REDUCER</text>
+        <text x="90" y="202" text-anchor="middle" fill="#5d84ad" font-family="JetBrains Mono" font-size="10">чистая функция</text>
+        
+        <circle cx="250" cy="190" r="30" fill="rgba(0,212,255,.05)" stroke="#2c619c" stroke-dasharray="4 4"/>
+        <text x="250" y="187" text-anchor="middle" fill="#93b6da" font-family="JetBrains Mono" font-size="9">цикл</text>
+        <text x="250" y="198" text-anchor="middle" fill="#93b6da" font-family="JetBrains Mono" font-size="9">замкнут</text>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<section id="state">
+  <div class="wrap">
+    <div class="head">
+      <span class="eyebrow">01 · Что такое состояние</span>
+      <h2>Состояние — это память приложения</h2>
+      <p class="lead">Нажимайте на кнопки. Слева меняется цифра, справа — обновляется живой JSON-объект и история действий. Это и есть однонаправленный поток данных.</p>
+    </div>
+    
+    <div class="state-playground">
+      <div class="play-card">
+        <div class="play-val" id="valDisplay">0</div>
+        <div class="play-controls">
+          <button onclick="dispatch('DEC', 1)">-1</button>
+          <button onclick="dispatch('DEC', 5)">-5</button>
+          <button onclick="dispatch('INC', 1)">+1</button>
+          <button onclick="dispatch('INC', 5)">+5</button>
+          <button onclick="dispatch('RESET')" style="color:var(--red);border-color:rgba(255,77,94,.4)">Reset</button>
+        </div>
+        <div class="play-sliders">
+          <div class="ctl">
+            <label>Шаг <span id="lblStep">1</span></label>
+            <input type="range" min="1" max="10" value="1" oninput="changeStep(this.value)">
+          </div>
+          <div class="ctl">
+            <label>Задержка <span id="lblSpeed">0</span> мс</label>
+            <input type="range" min="0" max="1000" step="100" value="0" oninput="changeSpeed(this.value)">
+          </div>
+        </div>
+      </div>
+      
+      <div class="inspector-card">
+        <div class="inspector-head">
+          <span>State Store</span>
+          <b id="renderCount">Renders: 0</b>
+        </div>
+        <div class="json-view" id="jsonDisplay"></div>
+        <div class="history-log" id="historyLog">
+          <div class="history-item"><span class="time">System</span><span class="action">Store initialized</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="activity">
+  <div class="wrap">
+    <div class="head">
+      <span class="eyebrow">02 · Статистика обучения</span>
+      <h2>Прогресс курса</h2>
+      <p class="lead">График показывает, как накапливались выполненные задания. Каждое деление по вертикали — один завершенный шаг.</p>
+    </div>
+    <div class="activity-layout">
+      <div class="chart-card">
+        <div class="chart-head">
+          <div class="chart-title">Динамика прочтения</div>
+          <div class="chart-badge">Шагов: <b id="chartStepsCount">0</b></div>
+        </div>
+        <div class="chart-wrap">
+          <svg class="chart-svg" viewBox="0 0 500 250" preserveAspectRatio="none">
+            <defs>
+              <linearGradient id="lineGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#8bff2a"/>
+                <stop offset="50%" stop-color="#00d4ff"/>
+                <stop offset="100%" stop-color="#ff2d95"/>
+              </linearGradient>
+              <linearGradient id="areaGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="rgba(0,212,255,.25)"/>
+                <stop offset="100%" stop-color="rgba(0,212,255,0)"/>
+              </linearGradient>
+            </defs>
+            <g id="chartGrid"></g>
+            <path id="chartArea" class="chart-area" d=""></path>
+            <path id="chartLine" class="chart-line" d=""></path>
+            <g id="chartDots"></g>
+          </svg>
+        </div>
+        <div class="chart-note" style="font-size:.8rem;color:var(--muted);margin-top:10px;">
+          Выполнено: <b style="color:var(--lime)" id="chartLblDone">0</b> из <b id="chartLblTotal">0</b> шагов
+        </div>
+      </div>
+
+      <div class="progress-circle-card">
+        <div class="progress-row">
+          <div class="progress-circle-wrap">
+            <svg class="progress-circle-svg" viewBox="0 0 140 140">
+              <defs>
+                <linearGradient id="circleGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#00d4ff"/>
+                  <stop offset="50%" stop-color="#3b82f6"/>
+                  <stop offset="100%" stop-color="#ff2d95"/>
+                </linearGradient>
+              </defs>
+              <circle class="progress-circle-bg" cx="70" cy="70" r="60"></circle>
+              <circle class="progress-circle-fg" id="circleFg" cx="70" cy="70" r="60" stroke-dasharray="377" stroke-dashoffset="377"></circle>
+            </svg>
+            <div class="progress-circle-text">
+              <b id="circlePercent">0%</b>
+              <small>прогресс</small>
+            </div>
+          </div>
+          <div class="progress-bars">
+            <div class="pbar-item">
+              <div class="pbar-head"><span>Лекции</span><b id="pbarLecturesText">0 / 0</b></div>
+              <div class="pbar-track"><div class="pbar-fill lime" id="pbarLectures" style="width:0%"></div></div>
+            </div>
+            <div class="pbar-item">
+              <div class="pbar-head"><span>Тест</span><b id="pbarQuizText">0%</b></div>
+              <div class="pbar-track"><div class="pbar-fill amber" id="pbarQuiz" style="width:0%"></div></div>
+            </div>
+            <div class="pbar-item">
+              <div class="pbar-head"><span>Практика</span><b id="pbarLabsText">0 / 0</b></div>
+              <div class="pbar-track"><div class="pbar-fill blue" id="pbarLabs" style="width:0%"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="modules">
+  <div class="wrap">
+    <div class="head">
+      <span class="eyebrow">03 · Модули курса</span>
+      <h2>Изучайте материал шаг за шагом</h2>
+      <p class="lead">Нажмите на любой квадрат, чтобы развернуть его, посмотреть видео, отметить темы и сдать лабораторную.</p>
+    </div>
+    <div class="modules-grid" id="modulesContainer"></div>
+  </div>
+</section>
+
+<section id="lab">
+  <div class="wrap">
+    <div class="head">
+      <span class="eyebrow">04 · Лаборатория</span>
+      <h2>Практика: лабораторные и трекер</h2>
+      <p class="lead">Сверху — сводка по лабораторным из модулей (они идут в прогресс). Ниже — тренажёр CourseTrack: добавьте задачи и посмотрите, как меняется состояние.</p>
+    </div>
+
+    <div class="labs-summary" id="labsSummary" style="margin-bottom:22px"></div>
+
+    <div class="lab-section">
+      <div class="lab-app">
+        <div class="lab-input-row">
+          <input type="text" id="labInput" placeholder="Новая задача..." maxlength="50" onkeypress="if(event.key==='Enter') addTask()">
+          <button onclick="addTask()">Добавить</button>
+        </div>
+        <div class="task-list" id="labTaskList"></div>
+      </div>
+      <div class="lab-state-view">
+        <div class="inspector-head" style="margin-bottom:10px">
+          <span>appState</span>
+          <b style="color:var(--lime)">JSON</b>
+        </div>
+        <pre id="labInspector">{}</pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="quiz">
+  <div class="wrap">
+    <div class="head">
+      <span class="eyebrow">05 · Проверка знаний</span>
+      <h2>Тест</h2>
+    </div>
+    <div class="card quiz-card" id="quizCard">
+      <div class="quiz-top">
+        <span class="quiz-count" id="quizCount">Вопрос 1 / 20</span>
+        <div class="quiz-prog"><i id="quizProg"></i></div>
+      </div>
+      <div class="quiz-q" id="quizQ"></div>
+      <div class="quiz-opts" id="quizOpts"></div>
+      <div class="quiz-actions">
+        <button class="btn btn-g" id="quizPrev" disabled>Назад</button>
+        <button class="btn btn-p" id="quizNext" disabled>Далее</button>
+      </div>
+    </div>
+    <div class="card" id="quizResult" style="display:none;text-align:center;padding:40px">
+      <h2 id="resScore" style="font-size:4rem;color:var(--lime)">0%</h2>
+      <p id="resMsg" style="font-size:1.2rem;margin:15px 0">Тест завершен</p>
+      <button class="btn btn-p" onclick="restartQuiz()">Пройти заново</button>
+    </div>
+  </div>
+</section>
+
+<section id="summary">
+  <div class="wrap">
+    <div class="head">
+      <span class="eyebrow">06 · Итоги</span>
+      <h2>Что просмотрено, что выполнено</h2>
+      <p class="lead">Сводка по всем этапам: лекции и видео, лабораторные из модулей и тест.</p>
+    </div>
+    
+    <div class="summary-grid">
+      <div class="sum-card">
+        <span class="sum-num">01 · ОБЩИЙ ПРОГРЕСС</span>
+        <div class="sum-val" id="sumTotalPct">0%</div>
+        <div class="sum-title">Суммарное выполнение</div>
+        <div class="sum-desc">Общий процент прохождения курса.</div>
+        <div class="sum-bar"><div class="sum-bar-fill" id="sumTotalBar" style="width:0%"></div></div>
+      </div>
+      
+      <div class="sum-card">
+        <span class="sum-num">02 · ЛЕКЦИИ</span>
+        <div class="sum-val" id="sumLecturesPct">0 / 8</div>
+        <div class="sum-title">Просмотренные лекции</div>
+        <div class="sum-desc">Отмеченные галочками теоретические блоки.</div>
+        <div class="sum-bar"><div class="sum-bar-fill" id="sumLecturesBar" style="width:0%"></div></div>
+      </div>
+      
+      <div class="sum-card">
+        <span class="sum-num">03 · ПРАКТИКА</span>
+        <div class="sum-val" id="sumLabsPct">0 / 4</div>
+        <div class="sum-title">Лабораторные работы</div>
+        <div class="sum-desc">Сданные лабораторные, привязанные к модулям.</div>
+        <div class="sum-bar"><div class="sum-bar-fill" id="sumLabsBar" style="width:0%"></div></div>
+      </div>
+      
+      <div class="sum-card">
+        <span class="sum-num">04 · ТЕСТ</span>
+        <div class="sum-val" id="sumQuizScore">0 / 20</div>
+        <div class="sum-title">Лучший результат</div>
+        <div class="sum-desc">Максимальный балл за прохождение теста.</div>
+      </div>
+      
+      <div class="sum-card">
+        <span class="sum-num">05 · ИТОГОВАЯ ОЦЕНКА</span>
+        <div class="sum-val" id="sumVerdict" style="background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent">Начало</div>
+        <div class="sum-title">Ваш статус</div>
+        <div class="sum-desc">Оценка по совокупности выполненных заданий.</div>
+      </div>
+    </div>
+    
+    <button class="btn-reset" onclick="resetProgress()">Сбросить прогресс</button>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>Лекция 09 · Архитектура и состояние фронтенд-приложения</p>
+  </div>
+</footer>
+
+<button class="to-top" id="toTop">↑</button>
+
+<script>
+// ===== ЧАСТЬ 1: СОСТОЯНИЕ =====
+let state = { value: 0, step: 1, speed: 0 };
+let renders = 0;
+
+const display = document.getElementById('valDisplay');
+const jsonDisplay = document.getElementById('jsonDisplay');
+const renderCount = document.getElementById('renderCount');
+const historyLog = document.getElementById('historyLog');
+
+function renderState(actionName = null) {
+    renders++;
+    renderCount.textContent = `Renders: ${renders}`;
+    display.textContent = state.value;
+    
+    display.classList.remove('pulse');
+    void display.offsetWidth;
+    display.classList.add('pulse');
+
+    jsonDisplay.innerHTML = `<span class="json-key">"value"</span>: <span class="json-num">${state.value}</span>,<br>
+                             <span class="json-key">"step"</span>: <span class="json-num">${state.step}</span>,<br>
+                             <span class="json-key">"speed"</span>: <span class="json-num">${state.speed}</span>`;
+
+    if (actionName) {
+        const time = new Date().toLocaleTimeString('ru-RU');
+        const item = document.createElement('div');
+        item.className = 'history-item';
+        item.innerHTML = `<span class="dot"></span><span class="time">${time}</span><span class="action">${actionName}</span>`;
+        historyLog.prepend(item);
+        if (historyLog.children.length > 6) historyLog.lastChild.remove();
+    }
+}
+
+function dispatch(type, payload) {
+    if (type === 'INC') state.value += (payload || 1);
+    if (type === 'DEC') state.value -= (payload || 1);
+    if (type === 'RESET') state.value = 0;
+    renderState(`${type} ${payload || ''}`);
+}
+
+function changeStep(val) {
+    state.step = +val;
+    document.getElementById('lblStep').textContent = val;
+    renderState();
+}
+
+function changeSpeed(val) {
+    state.speed = +val;
+    document.getElementById('lblSpeed').textContent = val;
+    renderState();
+}
+
+renderState();
+
+// ===== ЧАСТЬ 2: МОДУЛИ + ЛАБОРАТОРНЫЕ =====
+const modulesData = [
+  { id: 'm1', title: 'Модуль 1. Как устроена веб-разработка', badge: 'Основы', video: 'https://rutube.ru/play/embed/b6c36b4b9f96c22999c05bccf0825d5c',
+    lessons: [{ id:'l1', t:'Введение в веб' }, { id:'l2', t:'Как работает браузер' }],
+    lab: { id:'lab1', title:'Лабораторная 1. Разбор запроса', task:'Откройте DevTools → Network, обновите страницу и опишите в отчёте, какие запросы ушли, их методы и статусы.' } },
+  { id: 'm2', title: 'Модуль 2. Данные с сервера: fetch, API, JSON', badge: 'Данные', video: 'https://rutube.ru/play/embed/60ff0b8073b0895b56cef3116dce12b2',
+    lessons: [{ id:'l3', t:'HTTP запросы' }, { id:'l4', t:'Формат JSON' }],
+    lab: { id:'lab2', title:'Лабораторная 2. fetch + JSON', task:'Сделайте fetch к публичному API, разберите ответ через response.json() и выведите 3 поля в консоль. Приложите код в отчёт.' } },
+  { id: 'm3', title: 'Модуль 3. Компоненты интерфейса', badge: 'Компоненты', video: 'https://rutube.ru/play/embed/fe4f6dff211218dad69d472cb36f676d',
+    lessons: [{ id:'l5', t:'Модальные окна' }, { id:'l6', t:'Слайдеры' }],
+    lab: { id:'lab3', title:'Лабораторная 3. Модальное окно', task:'Сверстайте модальное окно с role="dialog", закрытием по Esc и клику на фон. Опишите, как управляли его состоянием.' } },
+  { id: 'm4', title: 'Модуль 4. Архитектура и состояние', badge: 'Архитектура', video: 'https://rutube.ru/play/embed/5c061f7c4e571c071017a1a1b8f2396d',
+    lessons: [{ id:'l7', t:'Однонаправленный поток' }, { id:'l8', t:'Reducer' }],
+    lab: { id:'lab4', title:'Лабораторная 4. Reducer', task:'Реализуйте reducer для счётчика с action-типами INC/DEC/RESET и покажите, как состояние перерисовывает view.' } }
+];
+
+const modulesContainer = document.getElementById('modulesContainer');
+let openModuleId = null; // какую карточку держать раскрытой
+
+function renderModules() {
+  modulesContainer.innerHTML = '';
+  modulesData.forEach((m) => {
+    const card = document.createElement('div');
+    card.className = 'module-card' + (openModuleId === m.id ? ' active' : '');
+    card.id = `card-${m.id}`;
+
+    let modDone = 0;
+    m.lessons.forEach(l => { if (progressData.lessons.includes(l.id)) modDone++; });
+    const modPct = Math.round((modDone / m.lessons.length) * 100);
+    const labDone = !!(progressData.labs[m.lab.id] && progressData.labs[m.lab.id].done);
+    const labReport = progressData.labs[m.lab.id] ? progressData.labs[m.lab.id].report : '';
+
+    card.innerHTML = `
+      <div class="module-front" onclick="toggleModule('${m.id}')">
+        <div class="module-icon">▶</div>
+        <h3>${m.title}</h3>
+        <span class="badge ${modPct === 100 ? 'lime' : 'cyan'}">${m.badge}</span>
+      </div>
+      <div class="module-back">
+        <div class="back-header">
+          <h3>${m.title}</h3>
+          <button class="close-btn" onclick="toggleModule('${m.id}')">✕</button>
+        </div>
+        <div class="video-wrap">
+          <iframe src="${m.video}" allowfullscreen></iframe>
+        </div>
+        <h4 style="margin-bottom:10px;color:var(--muted)">Темы лекции</h4>
+        <div class="lesson-list">
+          ${m.lessons.map(l => {
+            const isDone = progressData.lessons.includes(l.id);
+            return `
+            <div class="lesson-item ${isDone ? 'done' : ''}" onclick="toggleLesson(this, '${l.id}', '${m.id}', event)">
+              <input type="checkbox" ${isDone ? 'checked' : ''}>
+              <span>${l.t}</span>
+            </div>
+          `}).join('')}
+        </div>
+
+        <div class="lab-block ${labDone ? 'done' : ''}" id="labblock-${m.lab.id}">
+          <div class="lab-block-head">
+            <h4>${m.lab.title}</h4>
+            <span class="badge ${labDone ? 'lime' : 'amber'}">${labDone ? 'Сдано' : 'Не сдано'}</span>
+          </div>
+          <p class="lab-task">${m.lab.task}</p>
+          <label class="lab-check">
+            <input type="checkbox" ${labDone ? 'checked' : ''} onchange="toggleLab('${m.lab.id}','${m.id}', this)">
+            <span>Отметить как сданную</span>
+          </label>
+          <textarea class="lab-report" placeholder="Короткий отчёт: что сделали, что получилось..." oninput="saveLabReport('${m.lab.id}', this.value)">${labReport}</textarea>
+        </div>
+      </div>
+      <div class="module-bar"><div class="module-bar-fill" id="bar-${m.id}" style="width:${modPct}%"></div></div>
+    `;
+    modulesContainer.appendChild(card);
+  });
+}
+
+function toggleModule(id) {
+  if (openModuleId === id) {
+    openModuleId = null;
+  } else {
+    openModuleId = id;
+  }
+  document.querySelectorAll('.module-card').forEach(c => {
+    c.classList.toggle('active', c.id === `card-${openModuleId}`);
+  });
+}
+
+function updateModuleBar(modId) {
+  const m = modulesData.find(x => x.id === modId);
+  if (!m) return;
+  let modDone = 0;
+  m.lessons.forEach(l => { if (progressData.lessons.includes(l.id)) modDone++; });
+  const pct = Math.round((modDone / m.lessons.length) * 100);
+  const bar = document.getElementById(`bar-${modId}`);
+  if (bar) bar.style.width = pct + '%';
+  const card = document.getElementById(`card-${modId}`);
+  if (card) {
+    const badge = card.querySelector('.module-front .badge');
+    if (badge) badge.classList.toggle('lime', pct === 100);
+  }
+}
+
+function toggleLesson(el, id, modId, event) {
+  event.stopPropagation();
+  const chk = el.querySelector('input');
+  chk.checked = !chk.checked;
+
+  if (chk.checked) {
+    el.classList.add('done');
+    if (!progressData.lessons.includes(id)) progressData.lessons.push(id);
+  } else {
+    el.classList.remove('done');
+    progressData.lessons = progressData.lessons.filter(x => x !== id);
+  }
+
+  // не пересоздаём карточки — обновляем только бар и бейдж, карточка остаётся раскрытой
+  updateModuleBar(modId);
+  updateProgressUI();
+}
+
+function toggleLab(labId, modId, chk) {
+  if (!progressData.labs[labId]) progressData.labs[labId] = { done: false, report: '' };
+  progressData.labs[labId].done = chk.checked;
+
+  const block = document.getElementById(`labblock-${labId}`);
+  if (block) {
+    block.classList.toggle('done', chk.checked);
+    const badge = block.querySelector('.lab-block-head .badge');
+    if (badge) {
+      badge.classList.toggle('lime', chk.checked);
+      badge.classList.toggle('amber', !chk.checked);
+      badge.textContent = chk.checked ? 'Сдано' : 'Не сдано';
+    }
+  }
+  renderLabsSummary();
+  updateProgressUI();
+}
+
+function saveLabReport(labId, value) {
+  if (!progressData.labs[labId]) progressData.labs[labId] = { done: false, report: '' };
+  progressData.labs[labId].report = value;
+}
+
+// ===== ЧАСТЬ 3: ЛАБОРАТОРИЯ (ТРЕКЕР) =====
+let labState = { tasks: [] };
+let taskId = 1;
+
+function addTask() {
+  const input = document.getElementById('labInput');
+  const text = input.value.trim();
+  if (!text) return;
+  labState.tasks.push({ id: taskId++, title: text, done: false });
+  input.value = '';
+  renderLab();
+}
+
+function toggleTask(id) {
+  const task = labState.tasks.find(t => t.id === id);
+  if (task) { task.done = !task.done; renderLab(); }
+}
+
+function deleteTask(id) {
+  labState.tasks = labState.tasks.filter(t => t.id !== id);
+  renderLab();
+}
+
+function renderLab() {
+  const list = document.getElementById('labTaskList');
+  if (labState.tasks.length === 0) {
+    list.innerHTML = '<div style="color:var(--muted);text-align:center;padding:20px;font-size:0.9rem;">Нет задач. Добавьте первую!</div>';
+  } else {
+    list.innerHTML = labState.tasks.map(t => `
+      <div class="task-item ${t.done ? 'done' : ''}">
+        <input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleTask(${t.id})">
+        <span class="task-title">${t.title}</span>
+        <button class="task-del" onclick="deleteTask(${t.id})">✕</button>
+      </div>
+    `).join('');
+  }
+  document.getElementById('labInspector').textContent = JSON.stringify(labState, null, 2);
+}
+
+renderLab();
+
+// ===== СВОДКА ПО ЛАБОРАТОРНЫМ (в разделе лаборатории) =====
+function renderLabsSummary() {
+  const box = document.getElementById('labsSummary');
+  if (!box) return;
+  box.innerHTML = modulesData.map(m => {
+    const lab = progressData.labs[m.lab.id];
+    const done = !!(lab && lab.done);
+    return `
+      <div class="lab-row ${done ? 'done' : ''}">
+        <span class="lr-status"></span>
+        <div class="lr-body">
+          <div class="lr-title">${m.lab.title}</div>
+          <div class="lr-sub">${m.title}</div>
+        </div>
+        <button class="lr-btn" onclick="goToModule('${m.id}')">Перейти →</button>
+      </div>
+    `;
+  }).join('');
+}
+
+function goToModule(modId) {
+  openModuleId = modId;
+  document.querySelectorAll('.module-card').forEach(c => {
+    c.classList.toggle('active', c.id === `card-${modId}`);
+  });
+  const el = document.getElementById(`card-${modId}`);
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// ===== ЧАСТЬ 4: ТЕСТ =====
+const quizData = [
+  { q: 'Из каких трёх уровней состоит веб-разработка?', a: ['Frontend, Backend, Инфраструктура', 'HTML, CSS, JS', 'Клиент, API, JSON'], c: 0 },
+  { q: 'Что делает DNS?', a: ['Строит DOM', 'Переводит имя в IP', 'Сжимает картинки'], c: 1 },
+  { q: 'Зачем нужен fetch?', a: ['Для работы с DOM', 'Для запросов к серверу', 'Для стилей'], c: 1 },
+  { q: 'Что такое API?', a: ['Кухня', 'Официант', 'Меню'], c: 1 },
+  { q: 'Как превратить JSON-строку в объект?', a: ['stringify', 'parse', 'eval'], c: 1 },
+  { q: 'Что такое состояние?', a: ['DOM', 'Объект данных', 'CSS'], c: 1 },
+  { q: 'Где хранится состояние в Redux?', a: ['В компонентах', 'В Store', 'В браузере'], c: 1 },
+  { q: 'Reducer — это...', a: ['Чистая функция', 'DOM-узел', 'Сервер'], c: 0 },
+  { q: 'Что такое Action?', a: ['Событие', 'Стиль', 'Тег'], c: 0 },
+  { q: 'Можно ли менять DOM напрямую?', a: ['Да', 'Нет, только через состояние', 'Иногда'], c: 1 },
+  { q: 'Что такое промис?', a: ['Обещание результата', 'Функция', 'Массив'], c: 0 },
+  { q: 'Что делает response.ok?', a: ['Проверяет статус', 'Отправляет запрос', 'Читает JSON'], c: 0 },
+  { q: 'Какой метод отправляет данные?', a: ['GET', 'POST', 'DELETE'], c: 1 },
+  { q: 'Что такое ARIA?', a: ['Доступность', 'Стили', 'Скрипты'], c: 0 },
+  { q: 'Модальное окно должно иметь...', a: ['role=dialog', 'только класс', 'только ID'], c: 0 },
+  { q: 'Куда нажимать, чтобы закрыть меню?', a: ['На фон', 'В никуда', 'На заголовок'], c: 0 },
+  { q: 'Что такое debounce?', a: ['Задержка вызова', 'Удаление', 'Сортировка'], c: 0 },
+  { q: 'Для чего нужен слайдер?', a: ['Для красоты', 'Для переключения контента', 'Для загрузки'], c: 1 },
+  { q: 'Что хранится в localStorage?', a: ['Данные', 'Стили', 'Теги'], c: 0 },
+  { q: 'Однонаправленный поток — это...', a: ['State -> View -> Action -> Reducer', 'View -> State', 'Action -> DOM'], c: 0 }
+];
+
+let qIdx = 0;
+let score = 0;
+let answered = false;
+
+const qQ = document.getElementById('quizQ');
+const qOpts = document.getElementById('quizOpts');
+const btnPrev = document.getElementById('quizPrev');
+const btnNext = document.getElementById('quizNext');
+const qCount = document.getElementById('quizCount');
+const qProg = document.getElementById('quizProg');
+
+function renderQuiz() {
+  answered = false;
+  qCount.textContent = `Вопрос ${qIdx + 1} / ${quizData.length}`;
+  qProg.style.width = `${(qIdx / quizData.length) * 100}%`;
+  qQ.textContent = quizData[qIdx].q;
+  qOpts.innerHTML = '';
+
+  quizData[qIdx].a.forEach((text, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'quiz-opt';
+    btn.innerHTML = `<span class="key">${String.fromCharCode(65 + i)}</span><span>${text}</span>`;
+    btn.onclick = () => {
+      if (answered) return;
+      answered = true;
+      if (i === quizData[qIdx].c) { btn.classList.add('correct'); score++; }
+      else { btn.classList.add('wrong'); }
+      btnNext.disabled = false;
+    };
+    qOpts.appendChild(btn);
+  });
+
+  btnPrev.disabled = qIdx === 0;
+  btnNext.disabled = true;
+  btnNext.textContent = qIdx === quizData.length - 1 ? 'Завершить' : 'Далее →';
+}
+
+btnPrev.onclick = () => { if (qIdx > 0) { qIdx--; renderQuiz(); } };
+btnNext.onclick = () => {
+  if (qIdx < quizData.length - 1) {
+    qIdx++;
+    renderQuiz();
+  } else {
+    document.getElementById('quizCard').style.display = 'none';
+    document.getElementById('quizResult').style.display = 'block';
+    const pct = Math.round((score / quizData.length) * 100);
+    document.getElementById('resScore').textContent = pct + '%';
+    document.getElementById('resMsg').textContent = `Правильных ответов: ${score} из ${quizData.length}`;
+    if (score > progressData.quizScore) progressData.quizScore = score;
+    updateProgressUI();
+  }
+};
+
+function restartQuiz() {
+  qIdx = 0; score = 0;
+  document.getElementById('quizCard').style.display = 'block';
+  document.getElementById('quizResult').style.display = 'none';
+  renderQuiz();
+}
+
+renderQuiz();
+
+// ===== ЧАСТЬ 5: СВОДКА И ПРОГРЕСС =====
+let progressData = {
+    lessons: [],
+    labs: {}, // { labId: { done:bool, report:string } }
+    quizScore: 0
+};
+
+const totalLessons = 8;
+const totalLabs = 4; // по одной лабе на модуль
+const totalQuiz = 20;
+
+function updateProgressUI() {
+    const doneLessons = progressData.lessons.length;
+    const pctLessons = Math.round((doneLessons / totalLessons) * 100);
+
+    // Лекции
+    document.getElementById('pbarLecturesText').textContent = `${doneLessons} / ${totalLessons}`;
+    document.getElementById('pbarLectures').style.width = pctLessons + '%';
+
+    // Лабораторные
+    const doneLabs = Object.values(progressData.labs).filter(l => l && l.done).length;
+    const pctLabs = Math.round((doneLabs / totalLabs) * 100);
+    document.getElementById('pbarLabsText').textContent = `${doneLabs} / ${totalLabs}`;
+    document.getElementById('pbarLabs').style.width = pctLabs + '%';
+
+    // Тест
+    const doneQuiz = progressData.quizScore;
+    const pctQuiz = Math.round((doneQuiz / totalQuiz) * 100);
+    document.getElementById('pbarQuizText').textContent = `${doneQuiz} / ${totalQuiz}`;
+    document.getElementById('pbarQuiz').style.width = pctQuiz + '%';
+
+    // Общий прогресс: лекции 50% + лабы 25% + тест 25%
+    const totalPct = Math.round(pctLessons * 0.5 + pctLabs * 0.25 + pctQuiz * 0.25);
+
+    document.getElementById('chartStepsCount').textContent = doneLessons + doneLabs + doneQuiz;
+    document.getElementById('chartLblDone').textContent = doneLessons + doneLabs + doneQuiz;
+    document.getElementById('chartLblTotal').textContent = totalLessons + totalLabs + totalQuiz;
+
+    // Круг — общий прогресс
+    const circle = document.getElementById('circleFg');
+    const circumference = 2 * Math.PI * 60;
+    circle.style.strokeDashoffset = circumference * (1 - totalPct / 100);
+    document.getElementById('circlePercent').textContent = totalPct + '%';
+
+    // Итоги
+    document.getElementById('sumTotalPct').textContent = totalPct + '%';
+    document.getElementById('sumTotalBar').style.width = totalPct + '%';
+
+    document.getElementById('sumLecturesPct').textContent = `${doneLessons} / ${totalLessons}`;
+    document.getElementById('sumLecturesBar').style.width = pctLessons + '%';
+
+    document.getElementById('sumLabsPct').textContent = `${doneLabs} / ${totalLabs}`;
+    document.getElementById('sumLabsBar').style.width = pctLabs + '%';
+
+    document.getElementById('sumQuizScore').textContent = `${doneQuiz} / ${totalQuiz}`;
+
+    // Вердикт
+    const verdict = document.getElementById('sumVerdict');
+    if (totalPct >= 80) {
+        verdict.textContent = 'Отлично';
+        verdict.style.background = 'linear-gradient(90deg, #8bff2a, #12e0b4)';
+    } else if (totalPct >= 50) {
+        verdict.textContent = 'Хорошо';
+        verdict.style.background = 'linear-gradient(90deg, #00d4ff, #3b82f6)';
+    } else if (totalPct > 0) {
+        verdict.textContent = 'В процессе';
+        verdict.style.background = 'linear-gradient(90deg, #ffb020, #ff2d95)';
+    } else {
+        verdict.textContent = 'Начало';
+        verdict.style.background = 'var(--grad)';
+    }
+    verdict.style.webkitBackgroundClip = 'text';
+    verdict.style.backgroundClip = 'text';
+    verdict.style.color = 'transparent';
+
+    // График — по общему прогрессу
+    const line = document.getElementById('chartLine');
+    const area = document.getElementById('chartArea');
+    if (totalPct > 0) {
+        const x = 500 * (totalPct / 100);
+        const y = 250 - (200 * (totalPct / 100));
+        line.setAttribute('d', `M 0 250 L ${x} ${y}`);
+        area.setAttribute('d', `M 0 250 L ${x} ${y} L ${x} 250 Z`);
+    } else {
+        line.setAttribute('d', '');
+        area.setAttribute('d', '');
+    }
+}
+
+function resetProgress() {
+    if(!confirm('Вы уверены, что хотите сбросить весь прогресс?')) return;
+    progressData = { lessons: [], labs: {}, quizScore: 0 };
+    score = 0; qIdx = 0;
+    labState.tasks = [];
+    taskId = 1;
+    openModuleId = null;
+
+    document.getElementById('quizCard').style.display = 'block';
+    document.getElementById('quizResult').style.display = 'none';
+    renderQuiz();
+
+    renderModules();
+    renderLab();
+    renderLabsSummary();
+    updateProgressUI();
+}
+
+// Инициализация
+renderModules();
+renderLabsSummary();
+updateProgressUI();
+
+// ===== УТИЛИТЫ =====
+const toTop = document.getElementById('toTop');
+window.addEventListener('scroll', () => {
+  toTop.classList.toggle('show', window.scrollY > 600);
+  const h = document.documentElement;
+  document.getElementById('progress').style.width = (h.scrollTop/(h.scrollHeight-h.clientHeight||1)*100)+'%';
+});
+toTop.onclick = () => window.scrollTo({top:0,behavior:'smooth'});
+
+const burger = document.getElementById('burger');
+const navLinks = document.getElementById('navLinks');
+burger.onclick = () => {
+  navLinks.classList.toggle('open');
+  burger.setAttribute('aria-expanded', navLinks.classList.contains('open'));
+};
+</script>
+</body>
+</html>
